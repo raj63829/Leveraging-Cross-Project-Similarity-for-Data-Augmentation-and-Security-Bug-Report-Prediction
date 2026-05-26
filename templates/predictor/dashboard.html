@@ -1,0 +1,234 @@
+{% extends "predictor/base.html" %}
+{% block title %}Analytics Dashboard{% endblock %}
+{% block page_title %}Analytics & Model Comparison{% endblock %}
+
+{% block content %}
+{% if not results %}
+<div class="alert alert-warning">
+  <i class="fas fa-triangle-exclamation me-2"></i>
+  No models trained yet. <a href="{% url 'train' %}">Train models first</a> to see analytics.
+</div>
+{% else %}
+
+<!-- Metric summary cards -->
+<div class="row g-3 mb-4">
+  {% for r in results %}
+  <div class="col-md-4 col-lg-2-4">
+    <div class="card-panel text-center" style="border-top: 4px solid #4f6ef7; cursor:pointer;"
+         onclick="window.location='/model/{{ r.model_name }}/'">
+      <div style="font-size:.78rem; font-weight:700; color:#7a8099; text-transform:uppercase; letter-spacing:.04em;">{{ r.model_name }}</div>
+      <div style="font-size:2rem; font-weight:800; color:#1a1f5e; margin: 6px 0;">{{ r.accuracy_percent|floatformat:2 }}%</div>
+      <div style="font-size:.75rem; color:#aaa;">Accuracy</div>
+      <div class="mt-2">
+        <span class="badge bg-primary" style="font-size:.7rem;">F1: {{ r.f1_score_percent|floatformat:2 }}%</span>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Charts row 1 -->
+<div class="row g-3 mb-3">
+  <!-- Grouped bar chart -->
+  <div class="col-lg-7">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-chart-bar" style="color:#4f6ef7;"></i> Model Metrics Comparison</div>
+      <canvas id="barChart" height="220"></canvas>
+    </div>
+  </div>
+  <!-- Dataset pie -->
+  <div class="col-lg-5">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-chart-pie" style="color:#e74c3c;"></i> Dataset Label Distribution</div>
+      <canvas id="pieChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Charts row 2 -->
+<div class="row g-3 mb-3">
+  <!-- Radar/Line comparison -->
+  <div class="col-lg-6">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-chart-line" style="color:#27ae60;"></i> F1-Score Trend Across Models</div>
+      <canvas id="lineChart" height="200"></canvas>
+    </div>
+  </div>
+  <!-- Project distribution bar -->
+  <div class="col-lg-6">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-layer-group" style="color:#9b59b6;"></i> Bug Distribution by Project</div>
+      <canvas id="projectChart" height="200"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Charts row 3 -->
+<div class="row g-3 mb-3">
+  <!-- Confusion matrix heatmap for best model -->
+  <div class="col-lg-5">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-grid-2" style="color:#f39c12;"></i> Confusion Matrix
+        {% if best_model %}<small class="text-muted ms-1">({{ best_model.model_name }})</small>{% endif %}
+      </div>
+      <canvas id="cmChart" height="230"></canvas>
+      <div class="row text-center mt-3 g-1">
+        <div class="col-6"><div class="cm-cell cm-tn" id="cmTN">—<div class="cm-label">True Negative</div></div></div>
+        <div class="col-6"><div class="cm-cell cm-fp" id="cmFP">—<div class="cm-label">False Positive</div></div></div>
+        <div class="col-6"><div class="cm-cell cm-fn" id="cmFN">—<div class="cm-label">False Negative</div></div></div>
+        <div class="col-6"><div class="cm-cell cm-tp" id="cmTP">—<div class="cm-label">True Positive</div></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- Priority distribution -->
+  <div class="col-lg-4">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-list-ol" style="color:#e74c3c;"></i> Priority Distribution</div>
+      <canvas id="priorityChart" height="230"></canvas>
+    </div>
+  </div>
+  <!-- Metrics table -->
+  <div class="col-lg-3">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-table" style="color:#1a1f5e;"></i> Full Metrics Table</div>
+      <table class="table table-sm table-hover mb-0">
+        <thead><tr><th>Metric</th>{% for r in results %}<th style="font-size:.72rem;">{{ r.model_name|truncatechars:8 }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          <tr><td style="font-size:.8rem;font-weight:700;">Accuracy</td>{% for r in results %}<td style="font-size:.8rem;">{{ r.accuracy_percent|floatformat:2 }}%</td>{% endfor %}</tr>
+          <tr><td style="font-size:.8rem;font-weight:700;">Precision</td>{% for r in results %}<td style="font-size:.8rem;">{{ r.precision_percent|floatformat:2 }}%</td>{% endfor %}</tr>
+          <tr><td style="font-size:.8rem;font-weight:700;">Recall</td>{% for r in results %}<td style="font-size:.8rem;">{{ r.recall_percent|floatformat:2 }}%</td>{% endfor %}</tr>
+          <tr><td style="font-size:.8rem;font-weight:700;">F1</td>{% for r in results %}<td style="font-size:.8rem;">{{ r.f1_score_percent|floatformat:2 }}%</td>{% endfor %}</tr>
+        </tbody>
+      </table>
+      <a href="{% url 'train' %}" class="btn btn-sm btn-outline-primary w-100 mt-3">
+        <i class="fas fa-rotate me-1"></i>Re-train
+      </a>
+    </div>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chartData = {{ chart_data|safe }};
+const cmData = {{ cm_data|safe }};
+const projects = {{ projects|safe }};
+const priorities = {{ priority_dist|safe }};
+
+const palette = ['#4f6ef7','#27ae60','#f39c12','#e74c3c','#9b59b6'];
+const models = chartData.models || [];
+
+// ── Bar chart ────────────────────────────────────────────────────
+new Chart(document.getElementById('barChart'), {
+  type: 'bar',
+  data: {
+    labels: models,
+    datasets: [
+      { label: 'Accuracy', data: chartData.accuracy, backgroundColor: '#4f6ef7' },
+      { label: 'Precision', data: chartData.precision, backgroundColor: '#27ae60' },
+      { label: 'Recall', data: chartData.recall, backgroundColor: '#f39c12' },
+      { label: 'F1-Score', data: chartData.f1, backgroundColor: '#e74c3c' },
+    ]
+  },
+  options: {
+    responsive: true, plugins: { legend: { position: 'top' } },
+    scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
+  }
+});
+
+// ── Pie chart ────────────────────────────────────────────────────
+new Chart(document.getElementById('pieChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Security Bugs', 'Non-Security Bugs'],
+    datasets: [{
+      data: [{{ stats.security }}, {{ stats.non_security }}],
+      backgroundColor: ['#e74c3c','#27ae60'],
+      borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { position: 'bottom' },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const total = {{ stats.total }} || 1;
+            const pct = ((ctx.parsed / total) * 100).toFixed(1);
+            return ` ${ctx.label}: ${ctx.parsed} (${pct}%)`;
+          }
+        }
+      }
+    }
+  }
+});
+
+// ── Line chart ───────────────────────────────────────────────────
+new Chart(document.getElementById('lineChart'), {
+  type: 'line',
+  data: {
+    labels: models,
+    datasets: [
+      { label: 'F1-Score', data: chartData.f1, borderColor: '#4f6ef7', backgroundColor: 'rgba(79,110,247,.1)', fill: true, tension: 0.4 },
+      { label: 'Accuracy', data: chartData.accuracy, borderColor: '#27ae60', backgroundColor: 'rgba(39,174,96,.08)', fill: true, tension: 0.4 },
+    ]
+  },
+  options: {
+    responsive: true,
+    scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
+  }
+});
+
+// ── Project bar ──────────────────────────────────────────────────
+new Chart(document.getElementById('projectChart'), {
+  type: 'bar',
+  data: {
+    labels: Object.keys(projects),
+    datasets: [{ label: 'Bug Count', data: Object.values(projects), backgroundColor: palette }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true } }
+  }
+});
+
+// ── Priority pie ─────────────────────────────────────────────────
+new Chart(document.getElementById('priorityChart'), {
+  type: 'pie',
+  data: {
+    labels: Object.keys(priorities),
+    datasets: [{ data: Object.values(priorities), backgroundColor: palette }]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+});
+
+// ── Confusion matrix (as heatmap via bar chart) ───────────────────
+if (cmData.length === 2) {
+  const tn = cmData[0][0], fp = cmData[0][1], fn = cmData[1][0], tp = cmData[1][1];
+  document.getElementById('cmTN').childNodes[0].textContent = tn;
+  document.getElementById('cmFP').childNodes[0].textContent = fp;
+  document.getElementById('cmFN').childNodes[0].textContent = fn;
+  document.getElementById('cmTP').childNodes[0].textContent = tp;
+
+  new Chart(document.getElementById('cmChart'), {
+    type: 'bar',
+    data: {
+      labels: ['True Neg', 'False Pos', 'False Neg', 'True Pos'],
+      datasets: [{
+        data: [tn, fp, fn, tp],
+        backgroundColor: ['#27ae60','#e74c3c','#e74c3c','#27ae60'],
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+</script>
+{% endblock %}

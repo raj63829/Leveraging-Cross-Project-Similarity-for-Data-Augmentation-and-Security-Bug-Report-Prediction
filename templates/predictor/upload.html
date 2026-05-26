@@ -1,0 +1,152 @@
+{% extends "predictor/base.html" %}
+{% block title %}Upload Dataset — SecBugPredict{% endblock %}
+{% block page_title %}Upload Bug Report Dataset{% endblock %}
+
+{% block content %}
+<div class="row g-4 justify-content-center">
+  <div class="col-lg-8">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-file-csv" style="color:#4f6ef7;"></i> Import Dataset CSV</div>
+      
+      <p class="text-muted" style="font-size:.9rem; line-height:1.6;">
+        Upload a structured CSV file containing bug reports to populate the database.
+        The system will parse the records, display statistics, and use them to train machine learning models.
+      </p>
+
+      <form method="POST" enctype="multipart/form-data" class="mt-4">
+        {% csrf_token %}
+        
+        <!-- Drag & Drop Uploader Area -->
+        <div class="p-5 text-center rounded-3 mb-4" id="drop-zone"
+             style="background: #f8f9ff; border: 2px dashed #4f6ef7; cursor: pointer; transition: all .25s;">
+          <i class="fas fa-cloud-arrow-up fa-3x mb-3" style="color: #4f6ef7;"></i>
+          <h5 style="color: #1a1f5e; font-weight: 700;">Drag and drop your CSV here</h5>
+          <p class="text-muted" style="font-size: .85rem;">or click to browse from your computer</p>
+          
+          <input type="file" name="csv_file" id="csv-file-input" class="d-none" accept=".csv" required/>
+          <div id="file-name-display" class="mt-2 fw-semibold text-primary" style="font-size: .9rem; display: none;"></div>
+        </div>
+
+        <!-- Options -->
+        <div class="form-check form-switch mb-4">
+          <input class="form-check-input" type="checkbox" role="switch" id="clear_existing" name="clear_existing" checked/>
+          <label class="form-check-label fw-semibold" for="clear_existing" style="color: #1a1f5e; font-size: .88rem;">
+            Clear existing database records before uploading
+          </label>
+          <div class="form-text" style="font-size: .78rem;">
+            If enabled, the database table will be wiped and populated fresh with this CSV. Disable to append new rows.
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-3" id="uploadBtn">
+          <i class="fas fa-file-import me-2"></i>Upload and Parse Dataset
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-circle-info" style="color:#f39c12;"></i> CSV Column Schema</div>
+      <div style="font-size:.8rem; color:#555; line-height:1.75;">
+        <p>The CSV should follow the standard project dataset schema. Recommended columns:</p>
+        
+        <table class="table table-sm" style="font-size: .78rem;">
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Required</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>summary</code></td>
+              <td><span class="badge bg-danger">Yes</span></td>
+              <td>Bug summary string</td>
+            </tr>
+            <tr>
+              <td><code>label</code></td>
+              <td><span class="badge bg-danger">Yes</span></td>
+              <td><code>1</code> (Security), <code>0</code> (Non-Security)</td>
+            </tr>
+            <tr>
+              <td><code>bug_id</code></td>
+              <td>No</td>
+              <td>Unique identifier (e.g. SEC-102)</td>
+            </tr>
+            <tr>
+              <td><code>description</code></td>
+              <td>No</td>
+              <td>Detailed bug description text</td>
+            </tr>
+            <tr>
+              <td><code>project</code></td>
+              <td>No</td>
+              <td>Name of the software project</td>
+            </tr>
+            <tr>
+              <td><code>priority</code></td>
+              <td>No</td>
+              <td>e.g., Critical, High, Medium, Low</td>
+            </tr>
+            <tr>
+              <td><code>severity_score</code></td>
+              <td>No</td>
+              <td>Float value representing severity</td>
+            </tr>
+          </tbody>
+        </table>
+        
+        <div class="alert alert-light p-2 mb-0" style="border: 1px solid #eee; font-size: .76rem;">
+          <strong>Note:</strong> Missing optional columns are automatically filled with standard defaults (e.g. "Unknown" project, "Medium" priority, etc.).
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('csv-file-input');
+  const fileNameDisplay = document.getElementById('file-name-display');
+
+  // Trigger input when drop zone clicked
+  dropZone.addEventListener('click', () => fileInput.click());
+
+  // Show selected file name
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) {
+      const file = fileInput.files[0];
+      fileNameDisplay.textContent = `Selected: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      fileNameDisplay.style.display = 'block';
+      dropZone.style.borderColor = '#27ae60';
+      dropZone.style.background = '#f2faf5';
+    }
+  });
+
+  // Drag & drop logic
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.style.borderColor = '#6366f1';
+    dropZone.style.background = '#eef2ff';
+  });
+
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.style.borderColor = '#4f6ef7';
+    dropZone.style.background = '#f8f9ff';
+  });
+
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer.files.length > 0) {
+      fileInput.files = e.dataTransfer.files;
+      // Trigger change event
+      const event = new Event('change');
+      fileInput.dispatchEvent(event);
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends "predictor/base.html" %}
+{% block title %}Train Models{% endblock %}
+{% block page_title %}Model Training{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-brain" style="color:#4f6ef7;"></i> Train All Models</div>
+      <p class="text-muted" style="font-size:.9rem;">
+        Clicking <strong>Start Training</strong> will train all 5 classifiers on the 5,000-sample security bug dataset.
+        Results are stored and available for comparison in Analytics.
+      </p>
+
+      <div class="row g-2 mb-4">
+        {% for name, color, icon in models %}
+        <div class="col-6">
+          <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#f8f9ff; border:1px solid #e0e7ff;">
+            <i class="fas {{ icon }}" style="color:{{ color }};"></i>
+            <span style="font-size:.85rem; font-weight:600;">{{ name }}</span>
+          </div>
+        </div>
+        {% empty %}
+        {% for item in model_list %}
+        <div class="col-6">
+          <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#f8f9ff; border:1px solid #e0e7ff;">
+            <i class="fas fa-circle-dot" style="color:#4f6ef7;"></i>
+            <span style="font-size:.85rem; font-weight:600;">{{ item }}</span>
+          </div>
+        </div>
+        {% endfor %}
+        {% endfor %}
+
+        <!-- Static model list since we don't pass context for it -->
+        <div class="col-6">
+          <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#f8f9ff; border:1px solid #e0e7ff;">
+            <i class="fas fa-circle-dot" style="color:#4f6ef7;"></i>
+            <span style="font-size:.85rem; font-weight:600;">Logistic Regression</span>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#f8f9ff; border:1px solid #e0e7ff;">
+            <i class="fas fa-tree" style="color:#27ae60;"></i>
+            <span style="font-size:.85rem; font-weight:600;">Random Forest</span>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#f8f9ff; border:1px solid #e0e7ff;">
+            <i class="fas fa-bahai" style="color:#f39c12;"></i>
+            <span style="font-size:.85rem; font-weight:600;">Naive Bayes</span>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#f8f9ff; border:1px solid #e0e7ff;">
+            <i class="fas fa-vector-square" style="color:#e74c3c;"></i>
+            <span style="font-size:.85rem; font-weight:600;">Linear SVM</span>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#f8f9ff; border:1px solid #e0e7ff;">
+            <i class="fas fa-layer-group" style="color:#9b59b6;"></i>
+            <span style="font-size:.85rem; font-weight:600;">Gradient Boosting</span>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#f8f9ff; border:1px solid #e0e7ff;">
+            <i class="fas fa-network-wired" style="color:#6366f1;"></i>
+            <span style="font-size:.85rem; font-weight:600;">LSTM Model (Deep Learning)</span>
+          </div>
+        </div>
+      </div>
+
+      <form method="POST" onsubmit="document.getElementById('trainBtn').disabled=true; document.getElementById('trainBtn').innerHTML='<i class=\'fas fa-spinner fa-spin me-2\'></i>Training… This may take 30–60 seconds';">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary w-100 py-3" id="trainBtn">
+          <i class="fas fa-play me-2"></i>Start Training
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-info-circle" style="color:#4f6ef7;"></i> Training Pipeline</div>
+      <div style="font-size:.88rem; color:#555; line-height:1.9;">
+        <div class="mb-2"><span class="badge bg-primary me-2">1</span><strong>Load Dataset</strong> — 5,000 bug reports loaded from CSV</div>
+        <div class="mb-2"><span class="badge bg-primary me-2">2</span><strong>Text Preprocessing</strong> — lowercase, remove stopwords, clean special characters</div>
+        <div class="mb-2"><span class="badge bg-primary me-2">3</span><strong>Feature Extraction</strong> — TF-IDF vectoriser with 8,000 features + bigrams</div>
+        <div class="mb-2"><span class="badge bg-primary me-2">4</span><strong>Train/Test Split</strong> — 80% training, 20% testing (stratified)</div>
+        <div class="mb-2"><span class="badge bg-primary me-2">5</span><strong>Model Training</strong> — All 5 classifiers trained on the vectorised text</div>
+        <div class="mb-2"><span class="badge bg-primary me-2">6</span><strong>Evaluation</strong> — Accuracy, Precision, Recall, F1, Confusion Matrix</div>
+        <div><span class="badge bg-success me-2">7</span><strong>Save</strong> — Models persisted to disk, metrics stored in database</div>
+      </div>
+    </div>
+
+    <div class="card-panel mt-3">
+      <div class="panel-title"><i class="fas fa-database" style="color:#27ae60;"></i> Dataset Summary</div>
+      <table class="table table-sm mb-0">
+        <tr><th>Total Records</th><td>5,000</td></tr>
+        <tr><th>Security Bugs</th><td>1,800 (36%)</td></tr>
+        <tr><th>Non-Security Bugs</th><td>3,200 (64%)</td></tr>
+        <tr><th>Features</th><td>Summary + Description (TF-IDF)</td></tr>
+        <tr><th>Projects</th><td>Wicket, Camel, Derby, Hadoop, Ambari, Kafka</td></tr>
+        <tr><th>Task Type</th><td>Binary Classification</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

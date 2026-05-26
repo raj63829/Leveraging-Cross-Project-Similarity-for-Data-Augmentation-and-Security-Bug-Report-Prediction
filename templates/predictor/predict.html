@@ -1,0 +1,129 @@
+{% extends "predictor/base.html" %}
+{% block title %}Predict Bug{% endblock %}
+{% block page_title %}Bug Prediction Interface{% endblock %}
+
+{% block content %}
+{% if not models_trained %}
+<div class="alert alert-warning">
+  <i class="fas fa-triangle-exclamation me-2"></i>
+  Models not trained yet. <a href="{% url 'train' %}">Train models first</a>.
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-magnifying-glass" style="color:#4f6ef7;"></i> Enter Bug Report</div>
+
+      <!-- Quick examples -->
+      <div class="mb-3">
+        <div style="font-size:.8rem; font-weight:600; color:#7a8099; margin-bottom:6px;">Quick Examples:</div>
+        <span class="example-pill" onclick="fillExample('SQL injection vulnerability in login module allows attackers to bypass authentication', 'The login form does not sanitize user input. An attacker can enter a specially crafted SQL string to bypass authentication and gain unauthorized access to the admin panel.')">SQL Injection</span>
+        <span class="example-pill" onclick="fillExample('NullPointerException in data processing module', 'The application crashes when processing empty records in the batch processing pipeline. The error occurs in DataProcessor.java line 245 when the record object is null.')">NullPointerException</span>
+        <span class="example-pill" onclick="fillExample('Cross-site scripting XSS vulnerability in comment section', 'User comments are not properly sanitized before rendering. A malicious script can be injected into comments and executed in other users browsers.')">XSS Attack</span>
+        <span class="example-pill" onclick="fillExample('Performance degradation when loading large datasets', 'Loading more than 10000 records causes the UI to freeze for 30 seconds. Needs pagination or lazy loading implementation.')">Performance Bug</span>
+      </div>
+
+      <form method="POST">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold" style="font-size:.88rem;">Bug Summary <span class="text-danger">*</span></label>
+          <input type="text" name="summary" class="form-control" id="summaryInput"
+                 placeholder="e.g. SQL injection vulnerability in login module"
+                 value="{{ request.POST.summary }}" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold" style="font-size:.88rem;">Bug Description</label>
+          <textarea name="description" class="form-control" id="descInput" rows="5"
+                    placeholder="Describe the bug in detail…">{{ request.POST.description }}</textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold" style="font-size:.88rem;">ML Model</label>
+          <select name="model_name" class="form-select">
+            {% for group_name, group_models in model_groups %}
+            <optgroup label="{{ group_name }}">
+              {% for m in group_models %}
+              <option value="{{ m }}" {% if request.POST.model_name == m or not request.POST.model_name and m == 'Logistic Regression' %}selected{% endif %}>{{ m }}</option>
+              {% endfor %}
+            </optgroup>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 py-3" {% if not models_trained %}disabled{% endif %}>
+          <i class="fas fa-robot me-2"></i>Predict Classification
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    {% if result %}
+    <div class="card-panel">
+      <div class="panel-title"><i class="fas fa-chart-simple" style="color:#4f6ef7;"></i> Prediction Result</div>
+
+      <div class="pred-card {% if result.label == 'Security Bug' %}security{% else %}non-security{% endif %}">
+        <div style="font-size:2.5rem; margin-bottom:8px;">
+          {% if result.label == 'Security Bug' %}🔴{% else %}🟢{% endif %}
+        </div>
+        <div class="pred-label">{{ result.label }}</div>
+        {% if result.confidence %}
+        <div class="pred-conf">Confidence: <strong>{{ result.confidence }}%</strong></div>
+        {% endif %}
+        <div class="pred-conf mt-1">Model used: <strong>{{ result.model }}</strong></div>
+      </div>
+
+      <div class="mt-4">
+        <h6 class="fw-bold" style="color:#1a1f5e; font-size:.88rem;">What does this mean?</h6>
+        {% if result.label == 'Security Bug' %}
+        <ul style="font-size:.88rem; color:#555; line-height:1.9;">
+          <li>This bug may expose security vulnerabilities in the system.</li>
+          <li>Immediate triage and patching is recommended.</li>
+          <li>Consider CVE reporting if applicable.</li>
+          <li>Review code for similar patterns in related modules.</li>
+        </ul>
+        {% else %}
+        <ul style="font-size:.88rem; color:#555; line-height:1.9;">
+          <li>This appears to be a functional or performance issue.</li>
+          <li>Standard bug-fix workflow applies.</li>
+          <li>No immediate security concern detected.</li>
+          <li>Schedule for the next regular release cycle.</li>
+        </ul>
+        {% endif %}
+      </div>
+
+      <a href="{% url 'predict' %}" class="btn btn-outline-primary w-100 mt-2">
+        <i class="fas fa-rotate me-2"></i>Predict Another Bug
+      </a>
+    </div>
+    {% else %}
+    <div class="card-panel h-100 d-flex flex-column align-items-center justify-content-center" style="min-height:320px;">
+      <i class="fas fa-robot fa-3x mb-3" style="color:#d0d7f5;"></i>
+      <h6 style="color:#aaa; font-weight:600;">Prediction will appear here</h6>
+      <p class="text-muted text-center" style="font-size:.85rem; max-width:280px;">
+        Fill in the bug summary on the left and click <strong>Predict Classification</strong>.
+      </p>
+    </div>
+    {% endif %}
+
+    <!-- Tips card -->
+    <div class="card-panel mt-3">
+      <div class="panel-title"><i class="fas fa-lightbulb" style="color:#f39c12;"></i> Tips for Better Predictions</div>
+      <ul style="font-size:.85rem; color:#555; margin:0; padding-left:18px; line-height:2;">
+        <li>Include specific technical keywords (e.g. <em>injection</em>, <em>overflow</em>, <em>XSS</em>)</li>
+        <li>Add a detailed description for higher confidence</li>
+        <li>Compare results across different models</li>
+        <li>Use security terminology as found in CVE databases</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function fillExample(summary, desc) {
+  document.getElementById('summaryInput').value = summary;
+  document.getElementById('descInput').value = desc;
+}
+</script>
+{% endblock %}
